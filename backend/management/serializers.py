@@ -1,15 +1,6 @@
 from rest_framework import serializers
-from .models import SiteSettings, SchoolSocialMedia, Location, PageSettings, Legal
+from .models import SiteSettings, SchoolSocialMedia, PageSettings, Legal
 from image_cropping.utils import get_backend
-from phonenumber_field.serializerfields import PhoneNumberField #type: ignore
-
-class PhoneNumberSerializer(serializers.Serializer):
-    school_phone = PhoneNumberField(region="CA")
-
-class LocationSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Location
-        fields = ["location", "location_lat", "location_lon", "content_type", "object_id"]
 
 class SocialMediaSeralizer(serializers.ModelSerializer):
     class Meta: 
@@ -18,8 +9,6 @@ class SocialMediaSeralizer(serializers.ModelSerializer):
 
 class SiteSettingsSerializer(serializers.ModelSerializer):
     social_media = SocialMediaSeralizer(many=True, read_only=True)
-    school_location = LocationSerializer(many=True, read_only=True)
-
     cropped_favicon = serializers.SerializerMethodField()
     cropped_site_image = serializers.SerializerMethodField()
  
@@ -59,11 +48,9 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "maintainance_mode", 
             "school_name",
             "school_email",
-            "school_phone",
             "social_media", 
             "cropped_favicon", 
             "cropped_site_image", 
-            "school_location",
             "school_mascot", 
             "school_primary_color", 
             "school_secondary_color", 

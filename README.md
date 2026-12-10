@@ -1,5 +1,5 @@
 # williams-rgss-website-backend
-The baseline for both websites provided to RGSS and Dr. GW Williams for the backend and frontend
+The backend for the personal website project and its frontend
 
 
 ## Setup

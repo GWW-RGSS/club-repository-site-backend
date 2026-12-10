@@ -8,9 +8,9 @@ def on_post_migrate(sender, app_config, *args, **kwargs):
         PageSettings.objects.create(
             internal_site_name="AB",
             verbose_tab_name = 'About',
-            title="About School",
+            title="About Us",
             subtitle="",
-            tagline="About the school"
+            tagline="Learn more about this project"
         )
 
     if not PageSettings.objects.filter(internal_site_name="GL").exists():

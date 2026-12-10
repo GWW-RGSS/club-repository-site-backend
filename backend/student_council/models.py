@@ -14,6 +14,10 @@ class SchoolAnnouncements(models.Model):
     date_posted = models.DateTimeField(auto_now_add=True)
     date_modified = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        verbose_name = "Project Announcement"
+        verbose_name_plural = "Project Announcements"
+
     def __str__(self):
         return self.title
 

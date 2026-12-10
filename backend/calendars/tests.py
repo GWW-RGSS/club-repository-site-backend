@@ -17,12 +17,12 @@ class CalendarTests(TestCase):
         self.addCleanup(revalidation.stop)
 
     def test_ext_once(self):
-        for filename in ('school', 'school.ics'):
+        for filename in ('project', 'project.ics'):
             with self.subTest(filename=filename):
-                calendar = Calendar.objects.create(name='School', filename=filename)
+                calendar = Calendar.objects.create(name='Project', filename=filename)
                 calendar.save()
                 calendar.refresh_from_db()
-                self.assertEqual(calendar.filename, 'school.ics')
+                self.assertEqual(calendar.filename, 'project.ics')
 
     def test_club_cal_one(self):
         club = Club.objects.create(name='Chess')
@@ -46,7 +46,7 @@ class CalendarTests(TestCase):
 class CalendarFeedTests(TestCase):
     def setUp(self):
         self.calendar = Calendar.objects.create(
-            name='School', filename='school.ics', timezone='America/Toronto'
+            name='Project', filename='project.ics', timezone='America/Toronto'
         )
         self.start = timezone.now().replace(microsecond=0)
 
@@ -62,17 +62,17 @@ class CalendarFeedTests(TestCase):
         other = Calendar.objects.create(name='Other', filename='other.ics')
         self.create_event(other, 'Private meeting', self.start)
         config = CalendarSettings.get_solo()
-        config.vendor = 'Test School'
-        config.product = 'Student Council'
+        config.vendor = 'Test Project'
+        config.product = 'Project Activities'
         config.save()
 
         response = self.client.get(reverse('calendars_calendarfeed', args=[self.calendar.pk]))
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('text/calendar', response['Content-Type'])
-        self.assertIn('school.ics', response['Content-Disposition'])
+        self.assertIn('project.ics', response['Content-Disposition'])
         feed = ICalendar.from_ical(response.content)
-        self.assertEqual(str(feed['PRODID']), '-//Test School//Student Council//EN')
+        self.assertEqual(str(feed['PRODID']), '-//Test Project//Project Activities//EN')
         events = feed.walk('VEVENT')
         self.assertEqual([str(event['SUMMARY']) for event in events], ['Later meeting', 'Earlier meeting'])
         self.assertEqual(events[1].decoded('DTSTART'), self.start)

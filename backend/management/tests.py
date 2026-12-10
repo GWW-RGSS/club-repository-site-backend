@@ -15,7 +15,7 @@ class ManagementModelTests(TestCase):
         site_settings = SiteSettings.get_solo()
 
         self.assertTrue(site_settings.maintainance_mode)
-        self.assertEqual(site_settings.school_name, "SCHOOL")
+        self.assertEqual(site_settings.school_name, "PROJECT")
         self.assertFalse(site_settings.favicon)
         self.assertFalse(site_settings.site_logo)
         self.assertEqual(str(site_settings), "Site Configuration")

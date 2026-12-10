@@ -1,14 +1,8 @@
 from django.db import models
 from solo.models import SingletonModel
-from django.contrib.contenttypes.fields import GenericRelation
-from django.contrib.contenttypes.fields import GenericForeignKey
-from django.contrib.contenttypes.models import ContentType
-from PIL import Image
 from pathlib import Path
 from uuid import uuid4
-from osm_field.fields import OSMField, LatitudeField, LongitudeField
 from colorfield.fields import ColorField # type: ignore
-from phonenumber_field.modelfields import PhoneNumberField #type: ignore
 from image_cropping import ImageRatioField
 from .legalDefaults import termsService, privacyPolicy
 from markdownx.models import MarkdownxField
@@ -22,19 +16,6 @@ def SiteLogoRename(instance, filename):
     ext = Path(filename).suffix.lower()
 
     return f'upload/management/{uuid4().hex}{ext}'
-
-class Location(models.Model):
-    location_lat = LatitudeField(null=True)
-    location_lon = LongitudeField(null=True)
-    location = OSMField(
-        null=True, help_text="Click on the map of the school's location. " \
-        "You can also search for it in the search bar."
-    )
-
-    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
-    object_id = models.PositiveBigIntegerField()
-    content_object = GenericForeignKey("content_type", "object_id")
-
 
 class SiteSettings(SingletonModel):
     class CaptchaChoice(models.TextChoices):
@@ -52,14 +33,11 @@ class SiteSettings(SingletonModel):
         help_text="The external url of frontend"
     )
     school_name = models.CharField(
-        default="SCHOOL", max_length=40, 
-        help_text="The name of the school *Use short form S.S (e.g, Richmond Green S.S)"
+        default="PROJECT", max_length=40, verbose_name="Project Name",
+        help_text="The name of the project or organization."
     )
-    school_email = models.EmailField(null=True, max_length=50)
-    school_phone = PhoneNumberField(
-        null=True, 
-        help_text="The phone number should include the area code (+1), " \
-        "followed by the digits with no spaces or non-numerial characters."
+    school_email = models.EmailField(
+        null=True, max_length=50, verbose_name="Project Email"
     )
     favicon = models.ImageField(
         upload_to=FaviconRename,
@@ -72,7 +50,7 @@ class SiteSettings(SingletonModel):
     ) # type: ignore
     site_logo = models.ImageField(
         upload_to=SiteLogoRename,
-        help_text="This is the icon that represents your school. " \
+        help_text="This is the icon that represents your project. " \
         "This image will be displayed on the navigation bar and the homepage."
     )
     site_logo_cropping = ImageRatioField(
@@ -81,29 +59,28 @@ class SiteSettings(SingletonModel):
         "this page to view your new uploaded photo."
     ) # type: ignore
     school_mascot = models.CharField(
-        null=True, max_length=50, 
-        help_text="This is the school's mascot. (e.g, Wildcat, Rattler) *Non-plural*."
+        null=True, max_length=50, verbose_name="Mascot",
+        help_text="The mascot or symbol used by the project. (e.g., Wildcat, Rattler) *Non-plural*."
     )
     school_primary_color = ColorField(
-        default="#000000", 
-        help_text="This is the primary color of the school. " \
+        default="#000000", verbose_name="Primary Color",
+        help_text="This is the primary color of the project. " \
         "It should be a hex code (e.g., #FF0000)."
     )
     school_secondary_color = ColorField(
-        default="#FFFFFF", 
-        help_text="This is the secondary color of the school. It should be a hex code (e.g., #000000)."
+        default="#FFFFFF", verbose_name="Secondary Color",
+        help_text="This is the secondary color of the project. It should be a hex code (e.g., #000000)."
     )
     school_tertiary_color = ColorField(
-        default="#FF0000", help_text="This is the 'accent' color of the site. " \
+        default="#FF0000", verbose_name="Tertiary / Accent Color",
+        help_text="This is the 'accent' color of the site. " \
         "It should be a hex code (e.g., #FFFFFF)."
     )
-    school_location = GenericRelation(Location)
-
     captcha = models.JSONField(default=list, blank=True)
 
     school_domain = models.CharField(
-        null=True, max_length=50, 
-        help_text="This is the domain of the school. e.g yrdsb.ca, tdsb.on.ca, etc. " \
+        null=True, max_length=50, verbose_name="Project Domain",
+        help_text="This is the project's email domain. e.g. example.com. " \
         "This is used for email verification"
     )
 

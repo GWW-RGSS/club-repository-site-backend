@@ -61,7 +61,6 @@ INSTALLED_APPS = [
     'django.contrib.sites',
     "django_tasks",
     "management",
-    "osm_field",
     "solo",
     "migration_fixer",
     'easy_thumbnails',
