@@ -31,11 +31,6 @@ def random_email() -> str:
     return f"{random_string(8).lower()}@example.com"
 
 
-def random_phone() -> str:
-    # Use a valid Canadian number in the fictional 555-01xx range.
-    return "+141655501" + "".join(random.choices(string.digits, k=2))
-
-
 def random_url() -> str:
     return f"https://{random_string(10).lower()}.example.com/{random_string(6).lower()}"
 
@@ -81,7 +76,6 @@ class Command(BaseCommand):
         settings_obj.school_name = random_string(20)
         settings_obj.school_domain = "example.com"
         settings_obj.school_email = random_email()
-        settings_obj.school_phone = random_phone()
         settings_obj.site_contact = random_email()
         settings_obj.school_mascot = random_string(10)
         settings_obj.school_primary_color = "#122647"
