@@ -1,5 +1,5 @@
 # williams-rgss-website-backend
-The backend for the personal website project and its frontend
+The backend for the personal club website project
 
 
 ## Setup
