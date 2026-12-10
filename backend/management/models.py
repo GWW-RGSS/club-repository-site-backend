@@ -78,10 +78,9 @@ class SiteSettings(SingletonModel):
     )
     captcha = models.JSONField(default=list, blank=True)
 
-    school_domain = models.CharField(
-        null=True, max_length=50, verbose_name="Project Domain",
-        help_text="This is the project's email domain. e.g. example.com. " \
-        "This is used for email verification"
+    blacklist_domain = models.TextField(
+        blank=True, default="", max_length=500, verbose_name="Blacklisted Email Domains",
+        help_text="Email domains that cannot register. Separate multiple domains with commas or new lines."
     )
 
     site_contact = models.CharField(

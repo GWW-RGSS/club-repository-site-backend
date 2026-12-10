@@ -61,7 +61,7 @@ class GenerateTestDataTests(TestCase):
         for _ in range(2):
             self.generate(seed='settings', skip_clubs=True)
         settings.refresh_from_db()
-        self.assertEqual(settings.school_domain, 'example.com')
+        self.assertEqual(settings.blacklist_domain, 'blocked.example')
         self.assertTrue(settings.site_contact)
         self.assertEqual(settings.frontend_url, 'https://frontend.example.com')
         self.assertEqual(settings.captcha, ['LOGIN'])
