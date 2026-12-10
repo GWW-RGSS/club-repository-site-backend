@@ -31,7 +31,7 @@ class SiteSettingsAdminForm(forms.ModelForm):
             'school_email', 'favicon', 'favicon_cropping',
             'site_logo', 'site_logo_cropping', 'school_mascot',
             'school_primary_color', 'school_secondary_color', 'school_tertiary_color',
-            'captcha', 'school_domain', 'site_contact'
+            'captcha', 'blacklist_domain', 'site_contact'
         ]
 
         widgets = {

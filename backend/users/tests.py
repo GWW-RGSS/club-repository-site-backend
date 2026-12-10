@@ -52,7 +52,7 @@ class CustomUserModelTests(TestCase):
 class RegisterSerializerTests(TestCase):
     def setUp(self):
         site_settings = SiteSettings.get_solo()
-        site_settings.school_domain = "school.example"
+        site_settings.blacklist_domain = "school.example"
         site_settings.save()
 
     def test_code_rejected(self):
@@ -61,7 +61,7 @@ class RegisterSerializerTests(TestCase):
         serializer = RegisterSerializer(
             data={
                 "username": "testuser",
-                "email": "test@school.example",
+                "email": "test@example.com",
                 "password": "StrongPass123!",
                 "password2": "StrongPass123!",
                 "first_name": "Test",
@@ -79,7 +79,7 @@ class RegisterSerializerTests(TestCase):
         serializer = RegisterSerializer(
             data={
                 "username": "newuser",
-                "email": "new@school.example",
+                "email": "new@example.com",
                 "password": "StrongPass123!",
                 "password2": "StrongPass123!",
                 "first_name": "New",
@@ -95,17 +95,19 @@ class RegisterSerializerTests(TestCase):
         join_code.refresh_from_db()
         self.assertEqual(join_code.uses, 1)
 
-    def test_school_email(self):
-        serializer = RegisterSerializer(data={"email": "student@school.example.attacker.test"})
+    def test_blocked_email_subdomain(self):
+        for email in ("student@school.example", "student@sub.school.example"):
+            with self.subTest(email=email):
+                serializer = RegisterSerializer(data={"email": email})
 
-        self.assertFalse(serializer.is_valid())
-        self.assertIn("email", serializer.errors)
+                self.assertFalse(serializer.is_valid())
+                self.assertIn("email", serializer.errors)
 
 
 class RegistrationAPITests(APITestCase):
     def setUp(self):
         site_settings = SiteSettings.get_solo()
-        site_settings.school_domain = "school.example"
+        site_settings.blacklist_domain = "school.example"
         site_settings.save()
         self.join_code = UserJoinCode.objects.create(
             code="api-registration-code", label="Cafeteria", enabled=True
@@ -116,7 +118,7 @@ class RegistrationAPITests(APITestCase):
             reverse("register"),
             {
                 "username": "apiuser",
-                "email": "apiuser@school.example",
+                "email": "apiuser@example.com",
                 "password": "StrongPass123!",
                 "password2": "StrongPass123!",
                 "first_name": "API",
@@ -148,6 +150,24 @@ class RegistrationAPITests(APITestCase):
             format="json",
         )
 
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertTrue(User.objects.filter(username="apiuser").exists())
+
+    def test_blocked_email(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "apiuser",
+                "email": "apiuser@sub.school.example",
+                "password": "StrongPass123!",
+                "password2": "StrongPass123!",
+                "first_name": "API",
+                "last_name": "User",
+                "code": self.join_code.code,
+            },
+            format="json",
+        )
+
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.data)
 
@@ -159,7 +179,7 @@ class RegistrationAPITests(APITestCase):
             reverse("register"),
             {
                 "username": "apiuser",
-                "email": "apiuser@school.example",
+                "email": "apiuser@example.com",
                 "password": "StrongPass123!",
                 "password2": "StrongPass123!",
                 "first_name": "API",

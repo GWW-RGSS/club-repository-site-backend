@@ -74,7 +74,7 @@ class Command(BaseCommand):
         settings_obj = SiteSettings.get_solo()
         settings_obj.maintainance_mode = random_bool()
         settings_obj.school_name = random_string(20)
-        settings_obj.school_domain = "example.com"
+        settings_obj.blacklist_domain = "blocked.example"
         settings_obj.school_email = random_email()
         settings_obj.site_contact = random_email()
         settings_obj.school_mascot = random_string(10)
