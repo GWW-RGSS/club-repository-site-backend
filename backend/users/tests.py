@@ -96,12 +96,17 @@ class RegisterSerializerTests(TestCase):
         self.assertEqual(join_code.uses, 1)
 
     def test_blocked_email_subdomain(self):
-        for email in ("student@school.example", "student@sub.school.example"):
-            with self.subTest(email=email):
-                serializer = RegisterSerializer(data={"email": email})
+        for blacklist in ("school.example", "@school.example"):
+            site_settings = SiteSettings.get_solo()
+            site_settings.blacklist_domain = blacklist
+            site_settings.save()
 
-                self.assertFalse(serializer.is_valid())
-                self.assertIn("email", serializer.errors)
+            for email in ("student@school.example", "student@sub.school.example"):
+                with self.subTest(blacklist=blacklist, email=email):
+                    serializer = RegisterSerializer(data={"email": email})
+
+                    self.assertFalse(serializer.is_valid())
+                    self.assertIn("email", serializer.errors)
 
 
 class RegistrationAPITests(APITestCase):

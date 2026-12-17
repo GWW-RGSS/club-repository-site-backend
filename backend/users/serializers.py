@@ -85,7 +85,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         email_domain = value.rsplit("@", 1)[1].strip().lower()
 
         blocked_domains = {
-            domain.strip().lower().lstrip(".")
+            domain.strip().lower().lstrip(".@")
             for domain in blacklist.replace("\r", "\n").replace(",", "\n").replace(";", "\n").split("\n")
             if domain.strip()
         }

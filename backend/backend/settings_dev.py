@@ -12,7 +12,7 @@ CSRF_COOKIE_SECURE = False
 
 # Application signing and frontend revalidation
 SIGNING_KEY = '2f27a65af8d54ca5a4ae0b7a0db2f4dc85ad9e4b4659ce9ec6dcdf95a95f36eb'
-FRONTEND_REVALIDATE_URL = 'http://localhost:3000/api/revalidate'
+FRONTEND_REVALIDATE_URL = 'http://localhost:3000/console/revalidate'
 REVALIDATE_SECRET = 'dev-insecure-revalidate-secret'
 
 # CAPTCHA verification
