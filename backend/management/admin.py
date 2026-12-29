@@ -29,7 +29,8 @@ class SiteSettingsAdminForm(forms.ModelForm):
         fields = [
             'maintainance_mode','frontend_url', 'school_name',
             'school_email', 'favicon', 'favicon_cropping',
-            'site_logo', 'site_logo_cropping', 'school_mascot',
+           # 'site_logo', 'site_logo_cropping', 
+            'school_mascot',
             'school_primary_color', 'school_secondary_color', 'school_tertiary_color',
             'captcha', 'blacklist_domain', 'site_contact'
         ]
