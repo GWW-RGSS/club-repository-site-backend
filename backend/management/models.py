@@ -48,16 +48,16 @@ class SiteSettings(SingletonModel):
         'favicon', '32x32', help_text="The small icon next to the browser tab title. " \
         "Save new uploaded image then re-open this page to view your new uploaded photo."
     ) # type: ignore
-    site_logo = models.ImageField(
-        upload_to=SiteLogoRename,
-        help_text="This is the icon that represents your project. " \
-        "This image will be displayed on the navigation bar and the homepage."
-    )
-    site_logo_cropping = ImageRatioField(
-        'site_logo', '160x160', free_crop = True, 
-        help_text="Save new uploaded image then re-open " \
-        "this page to view your new uploaded photo."
-    ) # type: ignore
+    # site_logo = models.ImageField(
+    #     upload_to=SiteLogoRename,
+    #     help_text="This is the icon that represents your project. " \
+    #     "This image will be displayed on the navigation bar and the homepage."
+    # )
+    # site_logo_cropping = ImageRatioField(
+    #     'site_logo', '160x160', free_crop = True, 
+    #     help_text="Save new uploaded image then re-open " \
+    #     "this page to view your new uploaded photo."
+    # ) # type: ignore
     school_mascot = models.CharField(
         null=True, max_length=50, verbose_name="Mascot",
         help_text="The mascot or symbol used by the project. (e.g., Wildcat, Rattler) *Non-plural*."
