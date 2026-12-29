@@ -10,7 +10,7 @@ class SocialMediaSeralizer(serializers.ModelSerializer):
 class SiteSettingsSerializer(serializers.ModelSerializer):
     social_media = SocialMediaSeralizer(many=True, read_only=True)
     cropped_favicon = serializers.SerializerMethodField()
-    cropped_site_image = serializers.SerializerMethodField()
+    #cropped_site_image = serializers.SerializerMethodField()
  
     def get_cropped_favicon(self, obj):
         if not obj.favicon:
@@ -27,20 +27,20 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
         )
         return url
 
-    def get_cropped_site_image(self, obj):
-        if not obj.site_logo:
-            return None
-        request = self.context.get("request")
-        url = get_backend().get_thumbnail_url(
-            obj.site_logo,
-            {
-                "size": (80, 80),
-                "box": obj.site_logo_cropping,
-                "crop": True,
-                "detail": True
-            }
-        )
-        return url
+    # def get_cropped_site_image(self, obj):
+    #     if not obj.site_logo:
+    #         return None
+    #     request = self.context.get("request")
+    #     url = get_backend().get_thumbnail_url(
+    #         obj.site_logo,
+    #         {
+    #             "size": (80, 80),
+    #             "box": obj.site_logo_cropping,
+    #             "crop": True,
+    #             "detail": True
+    #         }
+    #     )
+    #     return url
     
     class Meta:
         model = SiteSettings
@@ -50,7 +50,7 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
             "school_email",
             "social_media", 
             "cropped_favicon", 
-            "cropped_site_image", 
+           # "cropped_site_image", 
             "school_mascot", 
             "school_primary_color", 
             "school_secondary_color", 
