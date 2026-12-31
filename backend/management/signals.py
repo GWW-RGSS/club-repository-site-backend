@@ -1,20 +1,22 @@
 from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
  
-from .models import PageSettings, SiteSettings
+from .models import PageSettings, SiteSettings, Legal
  
 def on_post_migrate(sender, app_config, *args, **kwargs):
     if not PageSettings.objects.filter(internal_site_name="AB").exists():
         PageSettings.objects.create(
             internal_site_name="AB",
-            title="About STUCO",
+            verbose_tab_name = 'About',
+            title="About Us",
             subtitle="",
-            tagline="What about it? It's the student council..."
+            tagline="Learn more about this project"
         )
 
     if not PageSettings.objects.filter(internal_site_name="GL").exists():
         PageSettings.objects.create(
             internal_site_name="GL",
+            verbose_tab_name = 'Gallery',
             title="Gallery",
             subtitle="",
             tagline="Capturing the moments that matter most"
@@ -23,6 +25,7 @@ def on_post_migrate(sender, app_config, *args, **kwargs):
     if not PageSettings.objects.filter(internal_site_name="CL").exists():
         PageSettings.objects.create(
             internal_site_name="CL",
+            verbose_tab_name = 'Clubs', 
             title="Find Your",
             subtitle="Club",
             tagline="A million ways to get involved, one club at a time"
@@ -31,10 +34,12 @@ def on_post_migrate(sender, app_config, *args, **kwargs):
     if not PageSettings.objects.filter(internal_site_name="HM").exists():
         PageSettings.objects.create(
             internal_site_name="HM",
+            verbose_tab_name = 'Home',
             title="Welcome To",
-            subtitle="STUCO",
+            subtitle="...",
             tagline="Where students come together"
         )
+
         
 def revalidate_frontend_tag(tag: str) -> None: # TODO: move to dif file as method called from clubs
     """
@@ -56,7 +61,7 @@ def revalidate_frontend_tag(tag: str) -> None: # TODO: move to dif file as metho
  
     if not url or not secret:
         logger.warning(
-            "Skipping frontend revalidation for tag=%r: ",
+            "Skipping frontend revalidation for tag=%r: " \
             "FRONTEND_REVALIDATE_URL / REVALIDATE_SECRET not configured",
             tag
         )
@@ -79,5 +84,10 @@ def revalidate_frontend_tag(tag: str) -> None: # TODO: move to dif file as metho
 @receiver(post_delete, sender=SiteSettings)
 @receiver(post_save, sender=PageSettings)
 @receiver(post_delete, sender=PageSettings)
-def on_management_change(sender, instance, **kwargs):
+def on_management_change(sender, instance=None, **kwargs):
     revalidate_frontend_tag("management")
+
+@receiver(post_save, sender=Legal)
+@receiver(post_delete, sender=Legal)
+def on_legal_change(sender, instance, **kwargs):
+    revalidate_frontend_tag('legal')

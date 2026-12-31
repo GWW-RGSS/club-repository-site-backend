@@ -80,6 +80,24 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         fields = ["username", "email", "password", "password2", "first_name", "last_name", "code", "captcha_token"]
 
+    def validate_email(self, value):
+        blacklist = SiteSettings.get_solo().blacklist_domain or ""
+        email_domain = value.rsplit("@", 1)[1].strip().lower()
+
+        blocked_domains = {
+            domain.strip().lower().lstrip(".@")
+            for domain in blacklist.replace("\r", "\n").replace(",", "\n").replace(";", "\n").split("\n")
+            if domain.strip()
+        }
+
+        if any(
+            email_domain == domain or email_domain.endswith(f".{domain}")
+            for domain in blocked_domains
+        ):
+            raise serializers.ValidationError("Email domain is blocked.")
+
+        return value
+
     def validate(self, attrs):
         verify_captcha_token(attrs.get('captcha_token', ''), SiteSettings.CaptchaChoice.REGISTER)
 

@@ -14,6 +14,10 @@ class SchoolAnnouncements(models.Model):
     date_posted = models.DateTimeField(auto_now_add=True)
     date_modified = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        verbose_name = "Project Announcement"
+        verbose_name_plural = "Project Announcements"
+
     def __str__(self):
         return self.title
 
@@ -28,16 +32,17 @@ class Announcements(SingletonModel):
     def __str__(self):
         return('')
 
-    
-class STUCO(SingletonModel):
-    council_name = models.CharField(default="STUCO", max_length=10, help_text="The name of the council (e.g, SAC)")
+
+class Stuco(SingletonModel):
+    council_name = models.CharField(default="STUCO", max_length=10, help_text="The name of the council (e.g, SAC)", verbose_name='Organization Name')
     group_photo = models.ImageField(blank=True, null=True, upload_to=image_upload_path)
     photo_caption = models.TextField(blank=True, null=True, help_text='A legend for the people present in the photo.')
-    stuco_logo = models.ImageField(null=True, upload_to=image_upload_path, help_text='The logo that will appear on the homepage logo section.')
+    stuco_logo = models.ImageField(null=True, blank=True, upload_to=image_upload_path, help_text='The logo that will appear on the homepage logo section.', verbose_name='Site Image')
     
     class Meta: 
-        verbose_name = 'Student Council Settings'
-        verbose_name_plural = 'Student Council Settings'
+        verbose_name = 'Organization Settings'
+        verbose_name_plural = 'Organization Settings'
 
     def __str__(self):
         return('')
+

@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from clubs.models import Club, ClubAnnouncement
 from management.models import PageSettings, SchoolSocialMedia, SiteSettings
-from student_council.models import Announcements, SchoolAnnouncements, STUCO
+from student_council.models import Announcements, SchoolAnnouncements, Stuco
 
 
 def random_string(length: int) -> str:
@@ -29,11 +29,6 @@ def random_sentence(word_count_range=(4, 12), max_length=None) -> str:
 
 def random_email() -> str:
     return f"{random_string(8).lower()}@example.com"
-
-
-def random_phone() -> str:
-    # Use a valid Canadian number in the fictional 555-01xx range.
-    return "+141655501" + "".join(random.choices(string.digits, k=2))
 
 
 def random_url() -> str:
@@ -79,15 +74,15 @@ class Command(BaseCommand):
         settings_obj = SiteSettings.get_solo()
         settings_obj.maintainance_mode = random_bool()
         settings_obj.school_name = random_string(20)
-        settings_obj.school_domain = "example.com"
+        settings_obj.blacklist_domain = "blocked.example"
         settings_obj.school_email = random_email()
-        settings_obj.school_phone = random_phone()
+        settings_obj.site_contact = random_email()
         settings_obj.school_mascot = random_string(10)
         settings_obj.school_primary_color = "#122647"
         settings_obj.school_secondary_color = "#47a5bd"
         settings_obj.school_tertiary_color = "#db9820"
         settings_obj.save()
-        council = STUCO.get_solo()
+        council = Stuco.get_solo()
         council.council_name = random_string(8)
         council.photo_caption = random_sentence()
         council.save()
@@ -126,8 +121,10 @@ class Command(BaseCommand):
                 repetition=random.choice(repetitions),
                 classroom_code=random_string(7),
                 accepting_applicants=random.choice(accepting_choices),
-                application_form_link=random_url(),
-                day_of_meeting=random.choice(weekdays),
+                application_link=random_url(),
+                day_of_meeting=random.sample(
+                    weekdays, k=random.randint(1, len(weekdays))
+                ),
                 time=random_time(),
                 location=f"Room {random.randint(100, 499)}",
                 teacher_advisor="Ms. " + random_string(8),

@@ -12,8 +12,9 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from management.models import SiteSettings
 from .models import UserJoinCode
-from .qr_codes import build_registration_url
+from .services.qr_codes import build_registration_url
 from .serializers import RegisterSerializer
 
 
@@ -21,7 +22,7 @@ User = get_user_model()
 
 
 class RegistrationQRCodeTests(TestCase):
-    def test_registration_url_contains_an_aes_gcm_encrypted_join_code(self):
+    def test_url_join_code(self):
         join_code = "registration-code"
         url = build_registration_url("https://frontend.example/", join_code)
 
@@ -37,7 +38,7 @@ class RegistrationQRCodeTests(TestCase):
 
 
 class CustomUserModelTests(TestCase):
-    def test_user_is_active_by_default_and_uses_username_as_string(self):
+    def test_user_defaults(self):
         user = User.objects.create_user(
             username="council-user",
             email="council@example.com",
@@ -49,7 +50,12 @@ class CustomUserModelTests(TestCase):
 
 
 class RegisterSerializerTests(TestCase):
-    def test_disabled_join_code_is_rejected(self):
+    def setUp(self):
+        site_settings = SiteSettings.get_solo()
+        site_settings.blacklist_domain = "school.example"
+        site_settings.save()
+
+    def test_code_rejected(self):
         UserJoinCode.objects.create(code="disabled-code", enabled=False)
 
         serializer = RegisterSerializer(
@@ -67,7 +73,7 @@ class RegisterSerializerTests(TestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn("code", serializer.errors)
 
-    def test_valid_join_code_allows_registration_and_increments_uses(self):
+    def test_code_usage(self):
         join_code = UserJoinCode.objects.create(code="valid-code", enabled=True)
 
         serializer = RegisterSerializer(
@@ -89,14 +95,30 @@ class RegisterSerializerTests(TestCase):
         join_code.refresh_from_db()
         self.assertEqual(join_code.uses, 1)
 
+    def test_blocked_email_subdomain(self):
+        for blacklist in ("school.example", "@school.example"):
+            site_settings = SiteSettings.get_solo()
+            site_settings.blacklist_domain = blacklist
+            site_settings.save()
+
+            for email in ("student@school.example", "student@sub.school.example"):
+                with self.subTest(blacklist=blacklist, email=email):
+                    serializer = RegisterSerializer(data={"email": email})
+
+                    self.assertFalse(serializer.is_valid())
+                    self.assertIn("email", serializer.errors)
+
 
 class RegistrationAPITests(APITestCase):
     def setUp(self):
+        site_settings = SiteSettings.get_solo()
+        site_settings.blacklist_domain = "school.example"
+        site_settings.save()
         self.join_code = UserJoinCode.objects.create(
             code="api-registration-code", label="Cafeteria", enabled=True
         )
 
-    def test_register_endpoint_creates_user_and_increments_code_usage(self):
+    def test_register_code(self):
         response = self.client.post(
             reverse("register"),
             {
@@ -118,7 +140,43 @@ class RegistrationAPITests(APITestCase):
         self.join_code.refresh_from_db()
         self.assertEqual(self.join_code.uses, 1)
 
-    def test_register_endpoint_rejects_disabled_code(self):
+    def test_external_email(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "apiuser",
+                "email": "apiuser@example.com",
+                "password": "StrongPass123!",
+                "password2": "StrongPass123!",
+                "first_name": "API",
+                "last_name": "User",
+                "code": self.join_code.code,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertTrue(User.objects.filter(username="apiuser").exists())
+
+    def test_blocked_email(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "apiuser",
+                "email": "apiuser@sub.school.example",
+                "password": "StrongPass123!",
+                "password2": "StrongPass123!",
+                "first_name": "API",
+                "last_name": "User",
+                "code": self.join_code.code,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", response.data)
+
+    def test_api_disabled(self):
         self.join_code.enabled = False
         self.join_code.save()
 
@@ -141,7 +199,7 @@ class RegistrationAPITests(APITestCase):
 
 
 class JoinCodeVerificationAPITests(APITestCase):
-    def test_verify_endpoint_returns_valid_code_label(self):
+    def test_verify_label(self):
         join_code = UserJoinCode.objects.create(
             code="api-verify-code", label="Student Council", enabled=True
         )
@@ -164,7 +222,7 @@ class TokenAPITests(APITestCase):
             password="StrongPass123!",
         )
 
-    def test_token_endpoint_authenticates_active_user_by_email(self):
+    def test_active_token(self):
         response = self.client.post(
             reverse("token_obtain_pair"),
             {"email": self.user.email, "password": "StrongPass123!"},
@@ -175,7 +233,7 @@ class TokenAPITests(APITestCase):
         self.assertIn("access", response.data)
         self.assertIn("refresh", response.data)
 
-    def test_token_endpoint_rejects_inactive_user(self):
+    def test_inactive_token(self):
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
 
@@ -189,7 +247,7 @@ class TokenAPITests(APITestCase):
 
 
 class JoinCodeBoundaryTests(APITestCase):
-    def test_verification_rejects_unusable_codes_without_consuming_uses(self):
+    def test_bad_verify_code(self):
         for options in (
             {'enabled': False},
             {'expiry': timezone.now() - timedelta(seconds=1)},
@@ -207,7 +265,7 @@ class JoinCodeBoundaryTests(APITestCase):
                 code.refresh_from_db()
                 self.assertEqual(code.uses, uses)
 
-    def test_verification_does_not_consume_last_available_use(self):
+    def test_verify_no_use(self):
         code = UserJoinCode.objects.create(max_uses=3, uses=2, label='Library')
         response = self.client.post(
             reverse('verify-register-code'), {'code': code.code}, format='json'
@@ -217,7 +275,7 @@ class JoinCodeBoundaryTests(APITestCase):
         code.refresh_from_db()
         self.assertEqual(code.uses, 2)
 
-    def test_unknown_and_missing_codes_are_rejected(self):
+    def test_unknown_code(self):
         for data in ({'code': 'unknown'}, {}):
             with self.subTest(data=data):
                 response = self.client.post(reverse('verify-register-code'), data, format='json')
@@ -234,7 +292,7 @@ class EmailLoginTests(APITestCase):
             username='student', email='student@example.com', password='StrongPass123!'
         )
 
-    def test_login_is_case_insensitive_and_tokens_include_groups(self):
+    def test_login_groups(self):
         from django.contrib.auth.models import Group
         from rest_framework_simplejwt.tokens import AccessToken
 
@@ -251,7 +309,7 @@ class EmailLoginTests(APITestCase):
         self.user.refresh_from_db()
         self.assertIsNotNone(self.user.last_login)
 
-    def test_wrong_password_and_unknown_email_return_same_error(self):
+    def test_login_errors(self):
         errors = []
         for email in (self.user.email, 'unknown@example.com'):
             response = self.client.post(reverse('token_obtain_pair'), {

@@ -1,16 +1,18 @@
 from io import BytesIO
+from datetime import timedelta
 from unittest.mock import patch
 from django.forms import modelform_factory
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 from PIL import Image
 from .admin import PhotoAdminForm
-from .models import Photos
+from .models import MassImport, Photos
 from clubs.models import Club
 from management.admin import SiteSettingsAdminForm
 from management.models import SiteSettings
 from student_council.admin import STUCOAdminForm
-from student_council.models import STUCO
+from student_council.models import Stuco
 from .serializers import PhotoSeralizer
 
 PhotoForm = modelform_factory(Photos, form=PhotoAdminForm, fields=['image'])
@@ -38,7 +40,7 @@ class GalleryUploadTests(SimpleTestCase):
             self.assertTrue(form.is_valid(), form.errors)
             self.assertEqual(upload.tell(), 0)
 
-    def test_image_dimensions(self):
+    def test_img_dimensions(self):
         for size, valid in [
             ((99, 100), False), ((100, 99), False),
             ((100, 100), True),
@@ -53,12 +55,12 @@ class GalleryUploadTests(SimpleTestCase):
                     self.assertIn('dimensions', str(form.errors))
                 self.assertEqual(upload.tell(), 0)
 
-    def test_disallowed_image(self):
+    def test_bad_image(self):
         form = PhotoForm(data={}, files={'image': self.photo('GIF')})
         self.assertFalse(form.is_valid())
         self.assertIn('Invalid file type', str(form.errors))
 
-    def test_image_size_limit(self):
+    def test_img_size_limit(self):
         upload = self.photo()
         upload.size = int(2.5 * 1024 * 1024) + 1
         form = PhotoForm(data={}, files={'image': upload})
@@ -73,10 +75,10 @@ class GalleryUploadTests(SimpleTestCase):
 
 
 class OtherImageUploadTests(SimpleTestCase):
-    def test_admin_image_fields(self):
+    def test_admin_img(self):
         for model, base_form, field, minimum in [
-            (STUCO, STUCOAdminForm, 'stuco_logo', 100),
-            (STUCO, STUCOAdminForm, 'group_photo', 100),
+            (Stuco, STUCOAdminForm, 'stuco_logo', 100),
+            (Stuco, STUCOAdminForm, 'group_photo', 100),
             (SiteSettings, SiteSettingsAdminForm, 'site_logo', 100),
             (SiteSettings, SiteSettingsAdminForm, 'favicon', 32),
         ]:
@@ -136,8 +138,23 @@ class OtherImageUploadTests(SimpleTestCase):
 
 @patch('requests.post')
 class GalleryModelTests(TestCase):
-    def test_named_media_and_visibility_updates_are_saved(self, request):
+    def test_import_expiry(self, request):
         club = Club.objects.create(name='Photography')
+        upload = MassImport.objects.create(club=club, zip_file='upload.zip')
+        self.assertEqual(
+            upload.deletion_date,
+            timezone.localdate(upload.upload_date) + timedelta(days=30),
+        )
+
+        custom_date = upload.deletion_date + timedelta(days=10)
+        upload.deletion_date = custom_date
+        upload.save(update_fields=['deletion_date'])
+        upload.refresh_from_db()
+        self.assertEqual(upload.deletion_date, custom_date)
+
+    def test_media(self, request):
+        club = Club.objects.create(name='Photography')
+        club.category.add('Arts')
         for model, serializer, fields in (
             (Photos, PhotoSeralizer, {'image': 'existing/photo.png'}),
         ):
@@ -155,8 +172,9 @@ class GalleryModelTests(TestCase):
                 self.assertFalse(data['shown_in_gallery'])
                 self.assertFalse(data['shown_in_main_page'])
                 self.assertEqual(data['name'], 'Club day')
+                self.assertEqual(data['category'], ['Arts'])
 
-    def test_blank_names_are_generated_once(self, request):
+    def test_blank_names(self, request):
         club = Club.objects.create(name='A club with a very long name')
         for model in (Photos,):
             for name in (None, '', '   '):
@@ -174,7 +192,7 @@ class GalleryModelTests(TestCase):
 
 
 class ImageUploadFilenameTests(SimpleTestCase):
-    def test_all_image_fields_generate_unique_uuid4_filenames(self):
+    def test_unique_names(self):
         from pathlib import Path
         from uuid import UUID
 
@@ -182,8 +200,8 @@ class ImageUploadFilenameTests(SimpleTestCase):
             (Photos, 'image', 'clubs/None/photos'),
             (SiteSettings, 'favicon', 'upload/management'),
             (SiteSettings, 'site_logo', 'upload/management'),
-            (STUCO, 'group_photo', 'upload/stuco'),
-            (STUCO, 'stuco_logo', 'upload/stuco'),
+            (Stuco, 'group_photo', 'upload/stuco'),
+            (Stuco, 'stuco_logo', 'upload/stuco'),
         ]:
             with self.subTest(model=model.__name__, field=field_name):
                 field = model._meta.get_field(field_name)

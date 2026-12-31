@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from .models import Club, ClubAnnouncement
 from .serializers import ClubSerializer, PublicClubSerializer
+from .signals import on_club_change
 
 
 class ClubSerializerTests(TestCase):
@@ -15,14 +16,14 @@ class ClubSerializerTests(TestCase):
         revalidation.start()
         self.addCleanup(revalidation.stop)
 
-    def test_serializer_returns_expected_club_fields(self):
+    def test_club_fields(self):
         club = Club.objects.create(
             name="Coding Club",
             preview_description="A club for builders",
             description="A place to explore software",
             tagline="Build together",
             repetition=Club.Repetition.WEEKLY,
-            day_of_meeting=Club.WeekDay.MONDAY,
+            day_of_meeting=[Club.WeekDay.MONDAY, Club.WeekDay.WEDNESDAY],
         )
 
         serializer = ClubSerializer(club)
@@ -30,13 +31,21 @@ class ClubSerializerTests(TestCase):
 
         self.assertEqual(data["name"], "Coding Club")
         self.assertEqual(data["tagline"], "Build together")
-        self.assertEqual(data["day_of_meeting"], Club.WeekDay.MONDAY)
+        self.assertEqual(data["day_of_meeting"], [Club.WeekDay.MONDAY, Club.WeekDay.WEDNESDAY])
         self.assertIn("category", data)
+
+
+class ClubSignalTests(TestCase):
+    @patch("clubs.signals.revalidate_frontend_tag")
+    def test_migrate_signal(self, revalidate):
+        on_club_change(sender=Club, app_config=None)
+
+        revalidate.assert_called_once_with("clubs")
 
 
 @patch('requests.post')
 class CurrentClubFieldsTests(TestCase):
-    def test_location_supports_room_names_and_is_serialized(self, request):
+    def test_room_location(self, request):
         for location in ('Room 201', 'Library', '', None):
             with self.subTest(location=location):
                 club = Club.objects.create(name=f'Club {location}', location=location)
@@ -46,7 +55,7 @@ class CurrentClubFieldsTests(TestCase):
                     self.assertEqual(data['location'], location)
                     self.assertNotIn('room_number', data)
 
-    def test_announcement_fields_and_related_content(self, request):
+    def test_announce_fields(self, request):
         club = Club.objects.create(name='Robotics')
         now = timezone.now()
         announcement = ClubAnnouncement.objects.create(
@@ -64,16 +73,26 @@ class CurrentClubFieldsTests(TestCase):
         club.delete()
         self.assertFalse(ClubAnnouncement.objects.filter(pk=announcement.pk).exists())
 
-    def test_club_endpoints_return_empty_announcement_lists(self, request):
+    def test_public_no_ann(self, request):
         club = Club.objects.create(name='Chess')
         detail = self.client.get(reverse('club-detail', args=[club.pk]))
         listing = self.client.get(reverse('club-list'))
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(listing.status_code, 200)
-        self.assertEqual(detail.json()['announcement'], [])
-        self.assertEqual(listing.json()[0]['announcement'], [])
+        self.assertNotIn('announcement', detail.json())
+        self.assertNotIn('announcement', listing.json()[0])
 
-    def test_club_endpoints_include_multiple_related_announcements(self, request):
+    def test_public_hidden(self, request):
+        visible_club = Club.objects.create(name='Chess')
+        hidden_club = Club.objects.create(name='Private Club', visible=False)
+
+        listing = self.client.get(reverse('club-list'))
+        detail = self.client.get(reverse('club-detail', args=[hidden_club.pk]))
+
+        self.assertEqual([club['id'] for club in listing.json()], [visible_club.pk])
+        self.assertEqual(detail.status_code, 404)
+
+    def test_multi_announce(self, request):
         club = Club.objects.create(name='Robotics')
         other = Club.objects.create(name='Chess')
         now = timezone.now()
@@ -87,21 +106,16 @@ class CurrentClubFieldsTests(TestCase):
             )
         ClubAnnouncement.objects.create(club=other, title='Chess only')
 
-        detail = self.client.get(reverse('club-detail', args=[club.pk]))
-        listing = self.client.get(reverse('club-list'))
-        self.assertEqual(detail.status_code, 200)
-        self.assertEqual(listing.status_code, 200)
-        listed_club = next(item for item in listing.json() if item['id'] == club.pk)
-        for data in (detail.json(), listed_club):
-            with self.subTest(data=data):
-                announcements = {item['title']: item for item in data['announcement']}
-                self.assertEqual(set(announcements), {'Build day', 'Previous meeting'})
-                self.assertTrue(announcements['Build day']['popup'])
-                self.assertFalse(announcements['Previous meeting']['popup'])
-                for item in announcements.values():
-                    self.assertEqual(set(item), {
-                        'title', 'description', 'date_posted', 'popup', 'expiry',
-                    })
-                    self.assertEqual(item['description'], 'Bring your projects')
-                    self.assertIsNotNone(item['expiry'])
-                    self.assertIsNotNone(item['date_posted'])
+        data = ClubSerializer(club).data
+        announcements = {item['title']: item for item in data['announcement']}
+        self.assertEqual(set(announcements), {'Build day', 'Previous meeting'})
+        self.assertTrue(announcements['Build day']['popup'])
+        self.assertFalse(announcements['Previous meeting']['popup'])
+        for item in announcements.values():
+            self.assertEqual(set(item), {
+                'title', 'description', 'date_posted', 'popup', 'expiry',
+            })
+            self.assertEqual(item['description'], 'Bring your projects')
+            self.assertIsNotNone(item['expiry'])
+            self.assertIsNotNone(item['date_posted'])
+        self.assertNotIn('announcement', PublicClubSerializer(club).data)

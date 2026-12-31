@@ -1,33 +1,14 @@
 from django.contrib import admin
-from django.contrib.contenttypes.admin import GenericStackedInline, GenericTabularInline
 from solo.admin import SingletonModelAdmin
 from image_cropping import ImageCroppingMixin
 from django.forms import TextInput, Textarea
 from django.db import models
 from django import forms
+from markdownx.admin import MarkdownxModelAdmin
 
 from galleries.validators import validate_image_upload
 
-from .forms import LocationAdminForm
-from .models import Location, SiteSettings, PageSettings, SchoolSocialMedia
-
-
-class LocationInline(GenericStackedInline):
-    """
-    Always-present single location inline on SiteSettings.
-
-    - min_num=1, max_num=1, extra=0: exactly one location row, always.
-    - can_delete=False: prevents removing the location entry entirely.
-    - The LeafletPickerWidget renders the map; lat/lon are read-only in JS.
-    """
-    model = Location
-    form = LocationAdminForm
-    min_num = 1
-    max_num = 1
-    extra = 0
-    can_delete = False
-    verbose_name = "School Location"
-    verbose_name_plural = "School Location"
+from .models import SiteSettings, PageSettings, SchoolSocialMedia, Legal
 
 
 class SiteSettingsAdminForm(forms.ModelForm):
@@ -47,20 +28,34 @@ class SiteSettingsAdminForm(forms.ModelForm):
         model = SiteSettings
         fields = [
             'maintainance_mode','frontend_url', 'school_name',
-            'school_email', 'school_phone', 'favicon', 'favicon_cropping',
-            'site_logo', 'site_logo_cropping', 'school_mascot',
+            'school_email', 'favicon', 'favicon_cropping',
+           # 'site_logo', 'site_logo_cropping', 
+            'school_mascot',
             'school_primary_color', 'school_secondary_color', 'school_tertiary_color',
-            'captcha', 'school_domain'
+            'captcha', 'blacklist_domain', 'site_contact'
         ]
+
+        widgets = {
+            'site_contact': forms.Textarea(attrs={'rows': 1, 'cols': 50})
+        }
 
 class SocialMediaInline(admin.TabularInline):
     model = SchoolSocialMedia
     extra = 1
+        
 
 @admin.register(SiteSettings)
 class SiteSettingsAdmin(ImageCroppingMixin, SingletonModelAdmin):
     form = SiteSettingsAdminForm
-    inlines = [LocationInline, SocialMediaInline]
+    inlines = [SocialMediaInline]
+
+@admin.register(Legal)
+class LegalAdmin(SingletonModelAdmin, MarkdownxModelAdmin):
+    readonly_fields = ['last_updated']
+
+    class Media:
+        css = {'all': ('management/legal_admin.css',)}
+
 
 @admin.register(PageSettings)
 class PageSettingsAdmin(admin.ModelAdmin):

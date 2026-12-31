@@ -7,8 +7,8 @@ from clubs.models import Club
 from solo.models import SingletonModel
 
 class CalendarSettings(SingletonModel):
-    vendor = models.CharField(default="SCHOOL", max_length=50)
-    product = models.CharField(default="StuCo Website", max_length=50)
+    vendor = models.CharField(default="PROJECT", max_length=50, verbose_name="Organization")
+    product = models.CharField(default="Project Website", max_length=50, verbose_name="Product Name")
     language = models.CharField(default="EN", max_length=2)
 
     def __str__(self):

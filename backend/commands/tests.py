@@ -11,7 +11,7 @@ from .apps import CommandsConfig
 
 from clubs.models import Club, ClubAnnouncement
 from management.models import PageSettings, SchoolSocialMedia, SiteSettings
-from student_council.models import Announcements, SchoolAnnouncements, STUCO
+from student_council.models import Announcements, SchoolAnnouncements, Stuco
 
 
 class GenerateTestDataTests(TestCase):
@@ -26,7 +26,7 @@ class GenerateTestDataTests(TestCase):
         call_command('generate_testdata', stdout=output, **options)
         return output.getvalue()
 
-    def test_generates_valid_clubs_and_related_content(self):
+    def test_valid_seed(self):
         self.generate(seed='regression', club_amount=10)
         self.assertEqual(Club.objects.count(), 10)
         for club in Club.objects.all():
@@ -40,7 +40,7 @@ class GenerateTestDataTests(TestCase):
     @override_settings(STORAGES={
         'default': {'BACKEND': 'django.core.files.storage.InMemoryStorage'},
     })
-    def test_seeds_current_settings_models_without_duplicates(self):
+    def test_settings_once(self):
         def image():
             stream = BytesIO()
             Image.new('RGB', (160, 160)).save(stream, format='PNG')
@@ -53,7 +53,7 @@ class GenerateTestDataTests(TestCase):
         settings.site_logo = image()
         settings.save()
         favicon, site_logo = settings.favicon.name, settings.site_logo.name
-        council = STUCO.get_solo()
+        council = Stuco.get_solo()
         council.stuco_logo = image()
         council.group_photo = image()
         council.save()
@@ -61,15 +61,16 @@ class GenerateTestDataTests(TestCase):
         for _ in range(2):
             self.generate(seed='settings', skip_clubs=True)
         settings.refresh_from_db()
-        self.assertEqual(settings.school_domain, 'example.com')
+        self.assertEqual(settings.blacklist_domain, 'blocked.example')
+        self.assertTrue(settings.site_contact)
         self.assertEqual(settings.frontend_url, 'https://frontend.example.com')
         self.assertEqual(settings.captcha, ['LOGIN'])
         self.assertEqual(settings.favicon.name, favicon)
         self.assertEqual(settings.site_logo.name, site_logo)
         settings.full_clean()
         self.assertEqual(SiteSettings.objects.count(), 1)
-        self.assertEqual(STUCO.objects.count(), 1)
-        council = STUCO.get_solo()
+        self.assertEqual(Stuco.objects.count(), 1)
+        council = Stuco.get_solo()
         self.assertTrue(council.council_name)
         self.assertTrue(council.photo_caption)
         self.assertEqual(council.stuco_logo.name, stuco_logo)
@@ -83,28 +84,28 @@ class GenerateTestDataTests(TestCase):
             for obj in model.objects.all():
                 obj.full_clean()
 
-    def test_skip_settings_leaves_settings_untouched(self):
+    def test_skip_settings(self):
         self.generate(seed='clubs-only', club_amount=1, skip_settings=True)
         self.assertEqual(Club.objects.count(), 1)
         self.assertFalse(SiteSettings.objects.exists())
-        self.assertFalse(STUCO.objects.exists())
+        self.assertFalse(Stuco.objects.exists())
         self.assertFalse(Announcements.objects.exists())
         self.assertFalse(SchoolAnnouncements.objects.exists())
         self.assertFalse(SchoolSocialMedia.objects.exists())
 
-    def test_skip_clubs_and_zero_amount_create_no_club_content(self):
+    def test_no_club_seed(self):
         for options in ({'skip_clubs': True}, {'club_amount': 0}):
             with self.subTest(options=options):
                 self.generate(skip_settings=True, **options)
                 self.assertFalse(Club.objects.exists())
                 self.assertFalse(ClubAnnouncement.objects.exists())
 
-    def test_negative_amount_fails_before_writing(self):
+    def test_negative_amount(self):
         with self.assertRaisesMessage(CommandError, '--club-amount must be non-negative'):
             self.generate(club_amount=-1)
         self.assertFalse(SiteSettings.objects.exists())
 
-    def test_seed_reproduces_club_fields_and_tags(self):
+    def test_seed_fields(self):
         self.generate(seed='repeatable', club_amount=2, skip_settings=True)
         first = list(Club.objects.order_by('name').values('name', 'location', 'description', 'tagline'))
         tags = [list(club.category.values_list('name', flat=True)) for club in Club.objects.order_by('name')]
@@ -113,7 +114,7 @@ class GenerateTestDataTests(TestCase):
         self.assertEqual(first, list(Club.objects.order_by('name').values('name', 'location', 'description', 'tagline')))
         self.assertEqual(tags, [list(club.category.values_list('name', flat=True)) for club in Club.objects.order_by('name')])
 
-    def test_school_announcements_have_content_and_reproducible_values(self):
+    def test_announce_seed(self):
         self.generate(seed='school-news', skip_clubs=True)
         first = list(SchoolAnnouncements.objects.order_by('title').values('title', 'contents'))
         self.assertEqual(len(first), 3)
@@ -126,16 +127,16 @@ class GenerateTestDataTests(TestCase):
         self.generate(seed='school-news', skip_clubs=True)
         self.assertEqual(first, list(SchoolAnnouncements.objects.order_by('title').values('title', 'contents')))
 
-    def test_failure_rolls_back_seeded_data(self):
+    def test_seed_rollback(self):
         with patch('commands.management.commands.generate_testdata.ClubAnnouncement.objects.create', side_effect=RuntimeError('failed')):
             with self.assertRaisesMessage(RuntimeError, 'failed'):
                 self.generate(club_amount=1)
         self.assertFalse(Club.objects.exists())
         self.assertFalse(SchoolAnnouncements.objects.exists())
-        self.assertFalse(STUCO.objects.exists())
+        self.assertFalse(Stuco.objects.exists())
         self.assertFalse(SiteSettings.objects.exists())
 
 
 class CommandsConfigTests(SimpleTestCase):
-    def test_app_name_is_commands(self):
+    def test_app_name(self):
         self.assertEqual(CommandsConfig.name, "commands")
